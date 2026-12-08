@@ -41,7 +41,7 @@
     .btn-mini { padding: 8px 10px; font-size: 0.8rem; flex-shrink: 0; }
     .container { max-width: 920px; margin: 0 auto; padding: 14px; }
     .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-    .tab { flex: 1; padding: 10px; background: white; border-radius: 8px; text-align: center; font-weight: 600; color: var(--muted); border: 1px solid var(--border); cursor: pointer; }
+    .tab { flex: 1; padding: 10px; background: white; border-radius: 8px; text-align: center; font-weight: 600; color: var(--muted); border: 1px solid var(--border); cursor: pointer; appearance: none; -webkit-appearance: none; }
     .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
     .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
 
@@ -180,16 +180,16 @@
     Dialyse Beheer
   </h1>
   <div class="header-actions">
-    <button class="btn-white" onclick="syncFromSheet()">↻ Sync</button>
-    <button class="btn-white" onclick="newSession()">+ Nieuw</button>
+    <button type="button" class="btn-white" onclick="syncFromSheet()">↻ Sync</button>
+    <button type="button" class="btn-white" onclick="newSession()">+ Nieuw</button>
   </div>
 </header>
 
 <div class="container">
-  <div class="tabs">
-    <div class="tab active" id="tabForm" onclick="switchTab('form')">Actieve Sessie</div>
-    <div class="tab" id="tabList" onclick="switchTab('list')">Overzicht (<span id="rowCount">0</span>)</div>
-    <div class="tab" id="tabSettings" onclick="switchTab('settings')">Instellingen</div>
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab active" id="tabForm" data-tab="form" onclick="window.switchTab('form')">Actieve Sessie</button>
+    <button type="button" class="tab" id="tabList" data-tab="list" onclick="window.switchTab('list')">Overzicht (<span id="rowCount">0</span>)</button>
+    <button type="button" class="tab" id="tabSettings" data-tab="settings" onclick="window.switchTab('settings')">Instellingen</button>
   </div>
 
   <div id="viewForm">
@@ -406,7 +406,7 @@
         <input type="text" id="setMachine">
       </div>
     </div>
-    <button class="btn-primary" style="width:100%; margin-top:16px;" onclick="saveSettings()">
+    <button type="button" class="btn-primary" style="width:100%; margin-top:16px;" onclick="saveSettings()">
       Instellingen Opslaan
     </button>
   </div>
@@ -618,21 +618,35 @@
   }
 
   function switchTab(tab) {
-    ['Form', 'List', 'Settings'].forEach(name => {
-      document.getElementById('view' + name).classList.add('hidden');
-      document.getElementById('tab' + name).classList.remove('active');
+    const key = String(tab || 'form').toLowerCase();
+    const map = {
+      form: { view: 'viewForm', tab: 'tabForm' },
+      list: { view: 'viewList', tab: 'tabList' },
+      settings: { view: 'viewSettings', tab: 'tabSettings' }
+    };
+    const target = map[key] || map.form;
+
+    Object.values(map).forEach(item => {
+      const v = document.getElementById(item.view);
+      const t = document.getElementById(item.tab);
+      if (v) v.classList.add('hidden');
+      if (t) t.classList.remove('active');
     });
-    const cap = tab.charAt(0).toUpperCase() + tab.slice(1);
-    document.getElementById('view' + cap).classList.remove('hidden');
-    document.getElementById('tab' + cap).classList.add('active');
-    if (tab === 'settings') {
+
+    const activeView = document.getElementById(target.view);
+    const activeTab = document.getElementById(target.tab);
+    if (activeView) activeView.classList.remove('hidden');
+    if (activeTab) activeTab.classList.add('active');
+
+    if (key === 'settings') {
       applySettingsToInputs();
-    } else if (tab === 'list') {
+    } else if (key === 'list') {
       renderSessionList();
-    } else if (tab === 'form') {
+    } else {
       recalculate();
     }
   }
+  window.switchTab = switchTab;
 
   function applyStopFromStart(force = false) {
     const startDate = getFieldDate('StartDatum');
@@ -1387,9 +1401,18 @@
     `).join('');
   }
 
+  document.querySelectorAll('.tab[data-tab]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.switchTab(btn.getAttribute('data-tab'));
+    });
+  });
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        reg.update().catch(() => {});
+      }).catch(() => {});
     });
   }
 
